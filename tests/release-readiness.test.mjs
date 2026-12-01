@@ -38,11 +38,18 @@ test("the patched lint-parser matcher preserves glob matching and bounds expansi
     assert.equal(minimatch(filename, pattern, { dot: true }), expected);
   // Exercise the advisory's optimizer with a deliberately bounded fixture.
   // Eight splits are safe to test even if an older matcher is reintroduced.
-  const expanded = new Minimatch(Array(8).fill("**/../a/b").join("/"), {
-    optimizationLevel: 2,
-    braceExpandMax: 64,
-  });
-  assert(expanded.set.length <= 64);
+  // minimatch >= 11.0.8 rejects a runaway expansion with a RangeError
+  // instead of truncating it; both outcomes keep the expansion bounded.
+  let expanded;
+  try {
+    expanded = new Minimatch(Array(8).fill("**/../a/b").join("/"), {
+      optimizationLevel: 2,
+      braceExpandMax: 64,
+    });
+  } catch (error) {
+    assert(error instanceof RangeError);
+  }
+  if (expanded) assert(expanded.set.length <= 64);
 });
 
 test("release configuration is redacted, offline, explicit, and fail-closed", () => {
